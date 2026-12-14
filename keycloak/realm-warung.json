@@ -1,0 +1,608 @@
+{
+  "realm": "warung",
+  "displayName": "Warung Kelontong",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "roles": {
+    "realm": [
+      {
+        "name": "kasir",
+        "description": "Melayani penjualan di POS: membaca katalog dan mencatat transaksi"
+      },
+      {
+        "name": "pemilik",
+        "description": "Mengelola barang, melihat buku transaksi dan stok gudang; tidak mencatat penjualan"
+      },
+      {
+        "name": "layanan-kasir",
+        "description": "Service account kasir-warung untuk memanggil layanan stok gudang"
+      },
+      {
+        "name": "gateway-whatsapp",
+        "description": "Service account WhatsApp Gateway untuk mengirim pesanan"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "produk:baca",
+      "description": "Membaca katalog produk",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "produk:kelola",
+      "description": "Menambah produk ke katalog",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "penjualan:tulis",
+      "description": "Mencatat transaksi penjualan dari POS",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "buku:baca",
+      "description": "Membaca buku transaksi di layanan pembukuan",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "stok:baca",
+      "description": "Membaca stok gudang",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "stok:validasi",
+      "description": "Memvalidasi ketersediaan stok gudang (dipakai layanan kasir)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "stok:kelola",
+      "description": "Mengubah saldo stok: penerimaan, transfer gudang ke rak, penyesuaian",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "stok:transfer",
+      "description": "Memindahkan stok dari gudang ke rak (kasir dan pemilik)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "stok:daftar",
+      "description": "Mendaftarkan barang baru dari layanan kasir ke inventori",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "stok:alokasi",
+      "description": "Mengalokasikan stok rak untuk POS dan reservasi WhatsApp",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "piutang:baca",
+      "description": "Melihat daftar dan detail piutang pelanggan",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "piutang:bayar",
+      "description": "Menerima dan mencatat pembayaran piutang",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "kasir:shift",
+      "description": "Membuka/menutup shift kasir dan mencatat pengeluaran kas",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "kasir:approve",
+      "description": "Menyetujui tutup kasir dan tindakan berisiko (pemilik)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "audit:baca",
+      "description": "Membaca audit aktivitas dan peringatan (pemilik)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "kulakan:ajukan",
+      "description": "Membuat nota penerimaan kulakan (kasir & pemilik); pengesahan tetap milik pemilik",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "akun:kelola",
+      "description": "Mengelola akun pegawai lewat Keycloak (pemilik)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "pesanan:whatsapp",
+      "description": "Mengirim pesanan WhatsApp ke layanan kasir",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "pesanan:serah",
+      "description": "Menyatakan pesanan sudah diserahkan/diambil atau dibatalkan",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    }
+  ],
+  "scopeMappings": [
+    {
+      "clientScope": "produk:baca",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "produk:kelola",
+      "roles": [
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "penjualan:tulis",
+      "roles": [
+        "kasir"
+      ]
+    },
+    {
+      "clientScope": "buku:baca",
+      "roles": [
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "stok:baca",
+      "roles": [
+        "kasir",
+        "pemilik",
+        "layanan-kasir"
+      ]
+    },
+    {
+      "clientScope": "stok:kelola",
+      "roles": [
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "stok:transfer",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "stok:daftar",
+      "roles": [
+        "layanan-kasir"
+      ]
+    },
+    {
+      "clientScope": "stok:alokasi",
+      "roles": [
+        "layanan-kasir"
+      ]
+    },
+    {
+      "clientScope": "piutang:baca",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "piutang:bayar",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "kasir:shift",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "kasir:approve",
+      "roles": [
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "audit:baca",
+      "roles": [
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "kulakan:ajukan",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "akun:kelola",
+      "roles": [
+        "pemilik"
+      ]
+    },
+    {
+      "clientScope": "stok:validasi",
+      "roles": [
+        "layanan-kasir"
+      ]
+    },
+    {
+      "clientScope": "pesanan:whatsapp",
+      "roles": [
+        "gateway-whatsapp"
+      ]
+    },
+    {
+      "clientScope": "pesanan:serah",
+      "roles": [
+        "kasir",
+        "pemilik"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ui-warung",
+      "name": "UI Warung Kelontong",
+      "description": "Aplikasi web untuk kasir dan pemilik; login dengan Authorization Code + PKCE",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "rahasia-ui-warung-ganti-di-produksi",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8084/auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8084/login"
+      },
+      "defaultClientScopes": [
+        "produk:baca",
+        "produk:kelola",
+        "penjualan:tulis",
+        "buku:baca",
+        "stok:baca",
+        "stok:kelola",
+        "stok:transfer",
+        "piutang:baca",
+        "piutang:bayar",
+        "kasir:shift",
+        "kasir:approve",
+        "audit:baca",
+        "kulakan:ajukan",
+        "akun:kelola",
+        "pesanan:serah"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience-kasir-warung",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "kasir-warung",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "audience-layanan-pembukuan",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "layanan-pembukuan",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "audience-layanan-stok-gudang",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "layanan-stok-gudang",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "nama lengkap",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "peran",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "kasir-warung",
+      "name": "Layanan Kasir Warung (service account)",
+      "description": "Dipakai kasir-warung untuk memanggil POST /api/v1/validasi-stok di layanan stok gudang",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "rahasia-kasir-warung-ganti-di-produksi",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": [
+        "stok:validasi",
+        "stok:alokasi",
+        "stok:daftar",
+        "stok:baca"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience-layanan-stok-gudang",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "layanan-stok-gudang",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "whatsapp-gateway",
+      "name": "WhatsApp Gateway (service account)",
+      "description": "Dipakai gateway WhatsApp untuk POST /api/v1/pesanan-whatsapp",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "rahasia-whatsapp-ganti-di-produksi",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": [
+        "pesanan:whatsapp"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience-kasir-warung",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "kasir-warung",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "manajemen-warung",
+      "name": "Manajemen Akun Warung (service account)",
+      "description": "Dipakai layanan kasir untuk membaca/mengubah akun pegawai lewat Keycloak Admin API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "rahasia-manajemen-warung-ganti-di-produksi",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "kasir1",
+      "firstName": "Siti",
+      "lastName": "Aminah",
+      "email": "kasir1@warung.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Kasir-12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "kasir"
+      ]
+    },
+    {
+      "username": "pemilik1",
+      "firstName": "Ratna",
+      "lastName": "Jaya",
+      "email": "pemilik1@warung.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Pemilik-12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "pemilik"
+      ]
+    },
+    {
+      "username": "pegawai-baru",
+      "firstName": "Budi",
+      "lastName": "Santoso",
+      "email": "pegawai-baru@warung.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Pegawai-12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": []
+    },
+    {
+      "username": "service-account-kasir-warung",
+      "enabled": true,
+      "serviceAccountClientId": "kasir-warung",
+      "realmRoles": [
+        "layanan-kasir"
+      ]
+    },
+    {
+      "username": "service-account-whatsapp-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "whatsapp-gateway",
+      "realmRoles": [
+        "gateway-whatsapp"
+      ]
+    },
+    {
+      "username": "service-account-manajemen-warung",
+      "enabled": true,
+      "serviceAccountClientId": "manajemen-warung",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
+      }
+    }
+  ]
+}

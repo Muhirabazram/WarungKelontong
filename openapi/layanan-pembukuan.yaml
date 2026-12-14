@@ -1,0 +1,417 @@
+openapi: 3.0.3
+
+info:
+  title: Layanan Pembukuan API (Buku Transaksi)
+  version: "1.0.0"
+  description: |
+    Kontrak **buku transaksi** Warung Kelontong (Checkpoint 2).
+
+    Data buku diisi oleh consumer `pembukuan:konsumsi` dari event `TransaksiTercatat`
+    (exchange `warung.transaksi`, routing key `transaksi.*`) yang diterbitkan kasir-warung
+    lewat transactional outbox. Satu transaksi = semua baris jurnal dengan `message_id` sama.
+    Karena pemrosesan asinkron, transaksi yang baru disimpan di POS muncul beberapa detik kemudian.
+
+    ## Keamanan
+
+    Semua operasi membutuhkan access token Keycloak realm `warung` dengan `aud` berisi
+    `layanan-pembukuan` dan scope `buku:baca` (hanya peran **pemilik**).
+    Tanpa token / token tidak sah / kedaluwarsa → 401; scope tidak cukup (mis. kasir) → 403;
+    batas permintaan terlampaui → 429. Semua galat memakai Problem Details
+    (`application/problem+json`, `type` berupa URN `urn:warung-kelontong:masalah:<jenis>`).
+  contact:
+    name: Kelompok Firewall — Warung Kelontong
+    url: https://github.com/zaky573/warung-kelontong
+
+servers:
+  - url: http://localhost:8081
+    description: Lewat Docker Sail dari mesin pengembang
+
+tags:
+  - name: buku-transaksi
+    description: Riwayat transaksi untuk pemilik warung.
+
+security:
+  - warungOAuth: [buku:baca]
+
+paths:
+  /api/v1/transaksi:
+    get:
+      tags: [buku-transaksi]
+      summary: Daftar transaksi dengan filter tanggal
+      description: |
+        Mengembalikan transaksi terbaru lebih dulu beserta ringkasan total. Tanggal `dari`
+        dan `sampai` dibaca menurut jam warung (Asia/Jakarta), bukan UTC.
+      operationId: daftarTransaksi
+      parameters:
+        - name: dari
+          in: query
+          description: Tanggal awal (inklusif), format YYYY-MM-DD.
+          schema:
+            type: string
+            format: date
+          example: "2026-11-26"
+        - name: sampai
+          in: query
+          description: Tanggal akhir (inklusif), tidak boleh sebelum `dari`.
+          schema:
+            type: string
+            format: date
+          example: "2026-11-26"
+        - name: metode_bayar
+          in: query
+          description: Saring per metode bayar.
+          schema:
+            type: string
+            enum: [tunai, utang]
+        - name: sumber
+          in: query
+          description: Saring per titik masuk transaksi.
+          schema:
+            type: string
+            enum: [kasir, whatsapp]
+      responses:
+        "200":
+          description: Daftar transaksi dan ringkasannya.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarTransaksi"
+              example:
+                data:
+                  - kode: POS-0007
+                    id_event: e5350b44-2eff-40ef-903c-2cb557730929
+                    sumber: kasir
+                    metode_bayar: tunai
+                    pelanggan: null
+                    dicatat_oleh: kasir1
+                    jumlah_item: 3
+                    total: 162000
+                    terjadi_pada: "2026-11-26T10:15:00+07:00"
+                ringkasan:
+                  jumlah_transaksi: 1
+                  total: 162000
+                  total_tunai: 162000
+                  total_utang: 0
+                filter:
+                  dari: "2026-11-26"
+                  sampai: "2026-11-26"
+                  metode_bayar: null
+                  sumber: null
+                  zona_waktu: Asia/Jakarta
+        "401":
+          $ref: "#/components/responses/TidakTerautentikasi"
+        "403":
+          $ref: "#/components/responses/IzinTidakCukup"
+        "422":
+          $ref: "#/components/responses/ValidasiGagal"
+        "429":
+          $ref: "#/components/responses/TerlaluBanyak"
+
+  /api/v1/transaksi/{kode}:
+    get:
+      tags: [buku-transaksi]
+      summary: Detail satu transaksi
+      description: Detail transaksi beserta item per SKU. 404 bila transaksi belum (atau tidak) tercatat di buku.
+      operationId: detailTransaksi
+      parameters:
+        - name: kode
+          in: path
+          required: true
+          description: Kode transaksi dari kasir-warung, mis. POS-0007 atau WA-0001.
+          schema:
+            type: string
+            maxLength: 32
+          example: POS-0007
+      responses:
+        "200":
+          description: Detail transaksi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DetailTransaksi"
+        "401":
+          $ref: "#/components/responses/TidakTerautentikasi"
+        "403":
+          $ref: "#/components/responses/IzinTidakCukup"
+        "404":
+          $ref: "#/components/responses/TidakDitemukan"
+        "429":
+          $ref: "#/components/responses/TerlaluBanyak"
+
+  /api/v1/laporan/keuangan:
+    get:
+      tags: [laporan]
+      summary: Laporan keuangan ringkas (penjualan, pembayaran piutang, kas masuk)
+      operationId: laporanKeuangan
+      parameters:
+        - name: dari
+          in: query
+          schema: { type: string, format: date }
+        - name: sampai
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Ringkasan keuangan pada rentang tanggal.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      penjualan:
+                        type: object
+                        properties:
+                          jumlah_transaksi: { type: integer }
+                          total: { type: integer }
+                          tunai: { type: integer }
+                          utang: { type: integer }
+                      pembayaran_piutang:
+                        type: object
+                        properties:
+                          jumlah_pembayaran: { type: integer }
+                          total: { type: integer }
+                      kas_masuk_estimasi: { type: integer }
+        "401":
+          $ref: "#/components/responses/TidakTerautentikasi"
+        "403":
+          $ref: "#/components/responses/IzinTidakCukup"
+        "422":
+          $ref: "#/components/responses/ValidasiGagal"
+        "429":
+          $ref: "#/components/responses/TerlaluBanyak"
+
+components:
+  securitySchemes:
+    warungOAuth:
+      type: oauth2
+      description: Access token JWT dari Keycloak realm warung, dikirim sebagai Authorization Bearer.
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8080/realms/warung/protocol/openid-connect/auth
+          tokenUrl: http://localhost:8080/realms/warung/protocol/openid-connect/token
+          scopes:
+            buku:baca: Membaca buku transaksi (peran pemilik)
+
+  schemas:
+    Transaksi:
+      type: object
+      required: [kode, id_event, sumber, metode_bayar, pelanggan, dicatat_oleh, jumlah_item, total, terjadi_pada]
+      properties:
+        kode:
+          type: string
+          example: POS-0007
+        id_event:
+          type: string
+          description: message_id event TransaksiTercatat; dipakai untuk rekonsiliasi dengan outbox kasir-warung.
+          example: e5350b44-2eff-40ef-903c-2cb557730929
+        sumber:
+          type: string
+          enum: [kasir, whatsapp]
+        metode_bayar:
+          type: string
+          enum: [tunai, utang]
+        pelanggan:
+          type: string
+          nullable: true
+          example: Pak Udin
+        dicatat_oleh:
+          type: string
+          nullable: true
+          description: Username kasir, atau klien:<azp> untuk service account. Null untuk event sebelum Checkpoint 2.
+          example: kasir1
+        jumlah_item:
+          type: integer
+          minimum: 1
+          example: 3
+        total:
+          type: integer
+          minimum: 0
+          description: Total transaksi dalam rupiah.
+          example: 162000
+        terjadi_pada:
+          type: string
+          format: date-time
+          description: Waktu transaksi menurut kasir, dalam zona waktu warung.
+          example: "2026-11-26T10:15:00+07:00"
+
+    DetailTransaksi:
+      allOf:
+        - $ref: "#/components/schemas/Transaksi"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [sku, jumlah, harga_satuan, subtotal]
+                properties:
+                  sku:
+                    type: string
+                    maxLength: 16
+                    example: BRG-001
+                  jumlah:
+                    type: integer
+                    minimum: 1
+                    example: 2
+                  harga_satuan:
+                    type: integer
+                    minimum: 0
+                    example: 72000
+                  subtotal:
+                    type: integer
+                    minimum: 0
+                    example: 144000
+
+    DaftarTransaksi:
+      type: object
+      required: [data, ringkasan, filter]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaksi"
+        ringkasan:
+          type: object
+          required: [jumlah_transaksi, total, total_tunai, total_utang]
+          properties:
+            jumlah_transaksi:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 0
+            total_tunai:
+              type: integer
+              minimum: 0
+            total_utang:
+              type: integer
+              minimum: 0
+        filter:
+          type: object
+          description: Filter yang dipakai, termasuk zona waktu penafsiran tanggal.
+          properties:
+            dari:
+              type: string
+              nullable: true
+            sampai:
+              type: string
+              nullable: true
+            metode_bayar:
+              type: string
+              nullable: true
+            sumber:
+              type: string
+              nullable: true
+            zona_waktu:
+              type: string
+              example: Asia/Jakarta
+
+    ProblemDetails:
+      type: object
+      description: Galat RFC 9457 yang dipakai seluruh operasi.
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          example: urn:warung-kelontong:masalah:izin-tidak-cukup
+        title:
+          type: string
+          example: Izin Tidak Cukup
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          example: 403
+        detail:
+          type: string
+          example: Operasi ini membutuhkan scope buku:baca. Peran Anda tidak memilikinya.
+        instance:
+          type: string
+          example: /api/v1/transaksi
+        errors:
+          type: object
+          description: Pemetaan nama medan ke daftar pesan kesalahan. Hanya pada 422.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+  responses:
+    TidakTerautentikasi:
+      description: Token tidak ada, tidak sah, kedaluwarsa, atau bukan untuk layanan ini.
+      headers:
+        WWW-Authenticate:
+          description: Tantangan Bearer (RFC 6750).
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: urn:warung-kelontong:masalah:token-tidak-ada
+            title: Token Tidak Ada
+            status: 401
+            detail: "Sertakan header Authorization: Bearer <access token>."
+            instance: /api/v1/transaksi
+
+    IzinTidakCukup:
+      description: Token sah, tetapi tidak memiliki scope buku:baca (mis. peran kasir).
+      headers:
+        WWW-Authenticate:
+          description: '`Bearer error="insufficient_scope", scope="buku:baca"`'
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    ValidasiGagal:
+      description: Parameter query tidak valid (mis. `sampai` sebelum `dari`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: urn:warung-kelontong:masalah:isian-tidak-valid
+            title: Isian Permintaan Tidak Valid
+            status: 422
+            detail: Beberapa isian tidak memenuhi aturan. Periksa medan `errors`.
+            instance: /api/v1/transaksi?dari=2026-11-05&sampai=2026-11-01
+            errors:
+              sampai:
+                - The sampai field must be a date after or equal to dari.
+
+    TidakDitemukan:
+      description: Transaksi belum atau tidak tercatat di buku.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: urn:warung-kelontong:masalah:tidak-ditemukan
+            title: Sumber Daya Tidak Ditemukan
+            status: 404
+            detail: Transaksi POS-9999 belum tercatat di buku.
+            instance: /api/v1/transaksi/POS-9999
+
+    TerlaluBanyak:
+      description: Batas permintaan per pengguna terlampaui.
+      headers:
+        Retry-After:
+          description: Detik yang harus ditunggu sebelum mencoba lagi.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
