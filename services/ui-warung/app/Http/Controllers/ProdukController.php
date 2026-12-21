@@ -71,4 +71,27 @@ class ProdukController extends Controller
             ? redirect()->route('produk.index')->with('sukses', "Barang {$sku} diarsipkan.")
             : redirect()->route('produk.index')->with('masalah', $respons->json());
     }
+
+    public function unggahGambar(Request $request, string $sku): RedirectResponse
+    {
+        $request->validate([
+            'gambar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $respons = $this->api->postBerkas('kasir', '/api/v1/produk/'.rawurlencode($sku).'/gambar',
+            [], 'gambar', $request->file('gambar'));
+
+        return $respons->successful()
+            ? redirect()->route('produk.index')->with('sukses', "Foto {$sku} diperbarui.")
+            : redirect()->route('produk.index')->with('masalah', $respons->json());
+    }
+
+    public function hapusGambar(string $sku): RedirectResponse
+    {
+        $respons = $this->api->delete('kasir', '/api/v1/produk/'.rawurlencode($sku).'/gambar');
+
+        return $respons->successful()
+            ? redirect()->route('produk.index')->with('sukses', "Foto {$sku} dihapus.")
+            : redirect()->route('produk.index')->with('masalah', $respons->json());
+    }
 }

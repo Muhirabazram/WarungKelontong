@@ -193,6 +193,49 @@ class ProdukController extends Controller
         ]);
     }
 
+    /** Unggah/ganti foto produk (pemilik). */
+    public function unggahGambar(Request $request, string $sku): JsonResponse
+    {
+        $request->validate([
+            'gambar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $produk = Produk::where('sku', $sku)->firstOrFail();
+        $berkas = $request->file('gambar');
+        $nama = (string) \Illuminate\Support\Str::uuid().'.'.$berkas->getClientOriginalExtension();
+
+        // Disimpan di public/ agar dapat dibuka browser lewat URL layanan kasir.
+        $berkas->move(public_path('gambar-produk'), $nama);
+        $lama = $produk->gambar;
+
+        $produk->update(['gambar' => 'gambar-produk/'.$nama]);
+
+        if ($lama && is_file(public_path($lama))) {
+            @unlink(public_path($lama));
+        }
+
+        CatatAudit::catat($request, 'produk.gambar', $sku, ['gambar' => $lama], ['gambar' => $produk->gambar]);
+
+        return response()->json(['data' => $produk->fresh()]);
+    }
+
+    /** Hapus foto produk (pemilik). */
+    public function hapusGambar(Request $request, string $sku): JsonResponse
+    {
+        $produk = Produk::where('sku', $sku)->firstOrFail();
+        $lama = $produk->gambar;
+
+        if ($lama && is_file(public_path($lama))) {
+            @unlink(public_path($lama));
+        }
+
+        $produk->update(['gambar' => null]);
+
+        CatatAudit::catat($request, 'produk.gambar', $sku, ['gambar' => $lama], ['gambar' => null]);
+
+        return response()->json(['data' => $produk->fresh()]);
+    }
+
     private function pelaku(Request $request): ?string
     {
         $pengguna = $request->attributes->get('pengguna');

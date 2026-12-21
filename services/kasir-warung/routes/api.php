@@ -28,6 +28,8 @@ Route::prefix('v1')->middleware('throttle:per-pengguna')->group(function () {
     Route::post('/produk', [ProdukController::class, 'store'])->middleware('jwt:produk:kelola');
     Route::get('/produk/{sku}/riwayat-harga', [ProdukController::class, 'riwayatHarga'])->middleware('jwt:produk:baca');
     Route::put('/produk/{sku}', [ProdukController::class, 'update'])->middleware('jwt:produk:kelola');
+    Route::post('/produk/{sku}/gambar', [ProdukController::class, 'unggahGambar'])->middleware('jwt:produk:kelola');
+    Route::delete('/produk/{sku}/gambar', [ProdukController::class, 'hapusGambar'])->middleware('jwt:produk:kelola');
     Route::delete('/produk/{sku}', [ProdukController::class, 'arsip'])->middleware('jwt:produk:kelola');
 
     // Riwayat pesanan: dibaca kasir & pemilik (kasir perlu untuk serah-terima).

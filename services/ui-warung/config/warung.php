@@ -32,6 +32,11 @@ return [
 
     'timeout' => (int) env('API_TIMEOUT', 5),
 
+    // Alamat layanan kasir dari sudut BROWSER (untuk menampilkan foto produk).
+    'publik' => [
+        'kasir' => env('KASIR_PUBLIK_URL', 'http://localhost:8082'),
+    ],
+
     // Menu per peran. Menyembunyikan menu hanya kenyamanan: API tetap menolak dengan 403.
     'menu' => [
         ['rute' => 'pos', 'label' => 'POS Kasir', 'peran' => ['kasir']],

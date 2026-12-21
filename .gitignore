@@ -45,3 +45,6 @@ Thumbs.db
 # Backup lokal (berisi .env dan rahasia) dan berkas unggahan
 backup/
 **/public/nota-kulakan/
+
+# Foto produk yang diunggah
+**/public/gambar-produk/

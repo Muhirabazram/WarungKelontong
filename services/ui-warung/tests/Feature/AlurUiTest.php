@@ -128,7 +128,41 @@ class AlurUiTest extends TestCase
         $this->masukSebagaiKasir()->get('/pos')
             ->assertOk()
             ->assertSee('stok 4')
+            ->assertSee('data-ikon="beras"', false)
             ->assertDontSee('stok 18');
+    }
+
+    public function test_pos_menampilkan_foto_produk_bila_ada(): void
+    {
+        Http::fake([
+            '*/api/v1/produk' => Http::response(['data' => [
+                ['sku' => 'BRG-001', 'nama' => 'Beras Ramas 5 kg', 'harga' => 72000, 'stok' => 18, 'gambar' => 'gambar-produk/beras.jpg'],
+            ]]),
+            '*/api/v1/stok*' => Http::response(['data' => [
+                ['sku' => 'BRG-001', 'nama' => 'Beras Ramas 5 kg', 'lokasi' => 'rak', 'jumlah' => 18, 'direservasi' => 0, 'tersedia' => 18, 'kapasitas' => 100],
+            ]]),
+            '*/api/v1/shift/aktif' => Http::response(['data' => ['shift' => ['nomor' => 'SHIFT-UJI']]]),
+        ]);
+
+        $this->masukSebagaiKasir()->get('/pos')
+            ->assertOk()
+            ->assertSee('http://localhost:8082/gambar-produk/beras.jpg')
+            ->assertDontSee('data-ikon="beras"', false);
+    }
+
+    public function test_pemilik_mengunggah_foto_produk(): void
+    {
+        Http::fake(['*/api/v1/produk/BRG-001/gambar' => Http::response(['data' => ['sku' => 'BRG-001', 'gambar' => 'gambar-produk/baru.png']])]);
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $berkas = \Illuminate\Http\UploadedFile::fake()->createWithContent('foto.png', $png);
+
+        $this->masukSebagaiPemilik()->post('/produk/BRG-001/gambar', ['gambar' => $berkas])
+            ->assertRedirect('/produk')
+            ->assertSessionHas('sukses');
+
+        Http::assertSent(fn (PermintaanHttp $r) => $r->method() === 'POST'
+            && str_contains($r->url(), '/api/v1/produk/BRG-001/gambar'));
     }
 
     public function test_kasbon_tanpa_pelanggan_dipilih_ditolak_di_ui(): void

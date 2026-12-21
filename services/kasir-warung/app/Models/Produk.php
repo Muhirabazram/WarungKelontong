@@ -12,7 +12,7 @@ class Produk extends Model
 
     protected $table = 'produk';
 
-    protected $fillable = ['sku', 'nama', 'harga', 'stok', 'aktif', 'alasan_arsip'];
+    protected $fillable = ['sku', 'nama', 'harga', 'gambar', 'stok', 'aktif', 'alasan_arsip'];
 
     protected $casts = [
         'harga' => 'integer',

@@ -44,6 +44,8 @@ Route::middleware('masuk')->group(function () {
     Route::post('/produk', [ProdukController::class, 'simpan'])->name('produk.simpan');
     Route::put('/produk/{sku}', [ProdukController::class, 'ubah'])->name('produk.ubah');
     Route::delete('/produk/{sku}', [ProdukController::class, 'arsip'])->name('produk.arsip');
+    Route::post('/produk/{sku}/gambar', [ProdukController::class, 'unggahGambar'])->name('produk.gambar');
+    Route::delete('/produk/{sku}/gambar', [ProdukController::class, 'hapusGambar'])->name('produk.gambar.hapus');
 
     Route::get('/stok-gudang', [StokController::class, 'index'])->middleware('wajib-shift')->name('stok.index');
     Route::post('/stok-gudang/transfer', [StokController::class, 'transfer'])->name('stok.transfer');

@@ -12,10 +12,30 @@
     <div style="display:grid; grid-template-columns: minmax(0,1fr) 320px; gap:20px; align-items:start">
         <div class="kartu" style="padding:0; overflow-x:auto">
             <table class="angka">
-                <thead><tr><th>SKU</th><th>Nama</th><th class="kanan">Harga</th><th class="kanan">Stok rak</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Foto</th><th>SKU</th><th>Nama</th><th class="kanan">Harga</th><th class="kanan">Stok rak</th><th>Aksi</th></tr></thead>
                 <tbody>
                 @forelse ($produk as $p)
                     <tr>
+                        <td style="min-width:180px">
+                            @if (! empty($p['gambar']))
+                                <img src="{{ rtrim(config('warung.publik.kasir'), '/').'/'.$p['gambar'] }}" alt="{{ $p['nama'] }}" style="width:44px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--garis)">
+                            @else
+                                @include('partials.ikon-produk', ['nama' => $p['nama'], 'ukuran' => 44])
+                            @endif
+                            @if (\App\Support\Pengguna::punyaPeran('pemilik'))
+                                <form method="POST" action="{{ route('produk.gambar', $p['sku']) }}" enctype="multipart/form-data" style="margin-top:4px; display:flex; gap:4px">
+                                    @csrf
+                                    <input type="file" name="gambar" accept=".jpg,.jpeg,.png,.webp" required style="width:130px; font-size:12px">
+                                    <button class="tombol biasa kecil" type="submit">Unggah</button>
+                                </form>
+                                @if (! empty($p['gambar']))
+                                    <form method="POST" action="{{ route('produk.gambar.hapus', $p['sku']) }}">
+                                        @csrf @method('DELETE')
+                                        <button class="tombol biasa kecil" type="submit">Hapus foto</button>
+                                    </form>
+                                @endif
+                            @endif
+                        </td>
                         <td><b>{{ $p['sku'] }}</b></td>
                         <td>{{ $p['nama'] }}</td>
                         <td class="kanan">@rupiah($p['harga'])</td>

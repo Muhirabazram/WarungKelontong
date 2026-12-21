@@ -100,6 +100,29 @@ class ProdukTahap2Test extends TestCase
         $this->assertSame(0, ProdukHargaRiwayat::count());
     }
 
+    public function test_foto_produk_dapat_diunggah_dan_dihapus(): void
+    {
+        $this->produk();
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $berkas = \Illuminate\Http\UploadedFile::fake()->createWithContent('beras.png', $png);
+
+        $this->post('/api/v1/produk/BRG-001/gambar', ['gambar' => $berkas])
+            ->assertOk()
+            ->assertJsonPath('data.sku', 'BRG-001');
+
+        $path = Produk::sole()->gambar;
+        $this->assertNotNull($path);
+        $this->assertFileExists(public_path($path));
+
+        $this->deleteJson('/api/v1/produk/BRG-001/gambar')
+            ->assertOk()
+            ->assertJsonPath('data.gambar', null);
+
+        $this->assertNull(Produk::sole()->gambar);
+        $this->assertFileDoesNotExist(public_path($path));
+    }
+
     public function test_arsip_tetap_bisa_walau_masih_ada_stok_fisik(): void
     {
         $this->produk();

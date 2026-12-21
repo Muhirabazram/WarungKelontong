@@ -5,10 +5,14 @@
 <style>
     .pos { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
     .daftar-produk { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-    .produk { text-align: left; background: #fff; border: 1px solid var(--garis); border-radius: var(--radius); padding: 14px; cursor: pointer; font: inherit; color: inherit; }
+    .produk { text-align: left; background: #fff; border: 1px solid var(--garis); border-radius: var(--radius); padding: 0; overflow: hidden; cursor: pointer; font: inherit; color: inherit; }
     .produk:hover { border-color: var(--hijau); box-shadow: 0 2px 0 var(--hijau-muda); }
     .produk:disabled { opacity: .5; cursor: not-allowed; }
     .produk .nama { font-weight: 600; margin-bottom: 6px; min-height: 42px; }
+    .produk .ikon-produk { display: flex; justify-content: center; align-items: center; width: 100%; height: 120px; background: #fbfaf6; border-bottom: 1px solid var(--garis); overflow: hidden; }
+    .produk .ikon-produk img { width: 100%; height: 120px; object-fit: cover; border-radius: 0; }
+    .produk .ikon-produk svg { width: 100%; height: 100%; padding: 24px; box-sizing: border-box; }
+    .produk .isi-produk { padding: 10px 12px 12px; }
     .produk .harga { font-weight: 700; color: var(--hijau-tua); }
     .produk .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--redup); margin-top: 6px; }
     .produk .meta .tipis { color: var(--merah); font-weight: 600; }
@@ -139,9 +143,18 @@
                     @foreach ($produk as $p)
                         <button type="button" class="produk" data-sku="{{ $p['sku'] }}" data-nama="{{ $p['nama'] }}"
                                 data-harga="{{ $p['harga'] }}" data-stok="{{ $p['stok'] }}" @disabled($p['stok'] < 1)>
-                            <div class="nama">{{ $p['nama'] }}</div>
-                            <div class="harga angka">@rupiah($p['harga'])</div>
-                            <div class="meta"><span>{{ $p['sku'] }}</span><span @class(['tipis' => $p['stok'] <= 5]) title="Stok tersedia untuk dijual">stok {{ $p['stok'] }}@if (isset($p['stok_fisik']) && $p['stok_fisik'] !== $p['stok']) · fisik {{ $p['stok_fisik'] }}@endif</span></div>
+                            <div class="ikon-produk">
+                                @if (! empty($p['gambar']))
+                                    <img src="{{ rtrim(config('warung.publik.kasir'), '/').'/'.$p['gambar'] }}" alt="{{ $p['nama'] }}">
+                                @else
+                                    @include('partials.ikon-produk', ['nama' => $p['nama']])
+                                @endif
+                            </div>
+                            <div class="isi-produk">
+                                <div class="nama">{{ $p['nama'] }}</div>
+                                <div class="harga angka">@rupiah($p['harga'])</div>
+                                <div class="meta"><span>{{ $p['sku'] }}</span><span @class(['tipis' => $p['stok'] <= 5]) title="Stok tersedia untuk dijual">stok {{ $p['stok'] }}@if (isset($p['stok_fisik']) && $p['stok_fisik'] !== $p['stok']) · fisik {{ $p['stok_fisik'] }}@endif</span></div>
+                            </div>
                         </button>
                     @endforeach
                 </div>
