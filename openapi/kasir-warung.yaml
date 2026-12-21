@@ -429,6 +429,32 @@ paths:
         '401': { $ref: '#/components/responses/TidakTerautentikasi' }
         '403': { $ref: '#/components/responses/IzinTidakCukup' }
 
+  /api/v1/piutang/pelanggan:
+    get:
+      summary: Akumulasi hutang per pelanggan (Customer ID), bukan jumlah pesanan
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: cari, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'Daftar {pelanggan_kode, pelanggan, telepon, total_hutang, total_dibayar, sisa} + ringkasan' }
+        '401': { $ref: '#/components/responses/TidakTerautentikasi' }
+        '403': { $ref: '#/components/responses/IzinTidakCukup' }
+
+  /api/v1/piutang/pembayaran:
+    get:
+      summary: Mutasi pembayaran piutang dengan filter pelanggan, kode, dan tanggal
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: cari, in: query, schema: { type: string } }
+        - { name: pelanggan, in: query, schema: { type: string } }
+        - { name: kode, in: query, schema: { type: string } }
+        - { name: dari, in: query, schema: { type: string, format: date } }
+        - { name: sampai, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Daftar pembayaran + ringkasan }
+        '401': { $ref: '#/components/responses/TidakTerautentikasi' }
+        '403': { $ref: '#/components/responses/IzinTidakCukup' }
+
   /api/v1/piutang/{kode}/bayar:
     parameters:
       - name: kode

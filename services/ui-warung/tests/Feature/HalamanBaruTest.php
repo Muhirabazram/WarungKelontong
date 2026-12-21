@@ -28,6 +28,13 @@ class HalamanBaruTest extends TestCase
                 'kode' => 'PAY-AAA', 'pesanan_kode' => 'POS-0001', 'pelanggan' => 'Pak Udin', 'pelanggan_kode' => 'CUST-0001',
                 'jumlah' => 50000, 'diterima_oleh' => 'kasir1', 'catatan' => null, 'tanggal' => '2026-12-11T10:00:00+07:00',
             ]], 'ringkasan' => ['jumlah_pembayaran' => 1, 'total' => 50000]]),
+            '*/api/v1/piutang/pelanggan*' => Http::response([
+                'data' => [[
+                    'pelanggan_kode' => 'CUST-0001', 'pelanggan' => 'Pak Udin', 'telepon' => '0811',
+                    'jumlah_transaksi' => 2, 'total_hutang' => 180000, 'total_dibayar' => 50000, 'sisa' => 130000,
+                ]],
+                'ringkasan' => ['jumlah_pelanggan' => 1, 'total_sisa_hutang' => 130000],
+            ]),
             '*/api/v1/piutang' => Http::response(['data' => [
                 [
                     'kode' => 'POS-0001', 'pelanggan' => 'Pak Udin', 'pelanggan_kode' => 'CUST-0001',
@@ -38,6 +45,11 @@ class HalamanBaruTest extends TestCase
                     'kode' => 'POS-0002', 'pelanggan' => 'Bu Ani', 'pelanggan_kode' => 'CUST-0002',
                     'tanggal' => '2026-12-02T10:00:00+07:00',
                     'total_transaksi' => 80000, 'total_dibayar' => 0, 'sisa' => 80000, 'status' => 'belum-dibayar',
+                ],
+                [
+                    'kode' => 'POS-0003', 'pelanggan' => 'Pak Udin', 'pelanggan_kode' => 'CUST-0001',
+                    'tanggal' => '2026-12-03T10:00:00+07:00',
+                    'total_transaksi' => 30000, 'total_dibayar' => 0, 'sisa' => 30000, 'status' => 'belum-dibayar',
                 ],
             ]]),
             '*/api/v1/kulakan' => Http::response(['data' => [[
@@ -85,6 +97,8 @@ class HalamanBaruTest extends TestCase
 
         $this->masukSebagaiPemilik()->get('/piutang')->assertOk()
             ->assertSee('Pak Udin')->assertSee('Rp100.000')->assertSee('PAY-AAA')
+            // Total hutang pelanggan diakumulasi (bukan jumlah pesanan).
+            ->assertSee('Ringkasan Hutang per Pelanggan')->assertSee('Rp130.000')
             // Setiap baris harus punya id unik agar isian uang tidak saling menimpa.
             ->assertSee('uang-jumlah-POS-0001')->assertSee('uang-jumlah-POS-0002');
         $this->masukSebagaiPemilik()->get('/kulakan')->assertOk()->assertSee('CV Sumber Rejeki')->assertSee('KUL-0001');

@@ -54,7 +54,7 @@
                 <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap">
                     <div>
                         <b>{{ $terpilih['nama'] }}</b> · {{ $terpilih['kode'] }} · {{ $terpilih['telepon'] ?: 'tanpa telepon' }}
-                        <div class="teknis">Total hutang berjalan: @rupiah($terpilih['total_piutang'] ?? 0)</div>
+                        <div class="teknis">Total hutang: @rupiah($terpilih['total_piutang'] ?? 0)</div>
                     </div>
                     <form method="POST" action="{{ route('pos.lupakan') }}">
                         @csrf
@@ -88,7 +88,7 @@
                             <div class="baris-pelanggan">
                                 <div>
                                     <b>{{ $h['nama'] }}</b> · {{ $h['kode'] }} · {{ $h['telepon'] ?: 'tanpa telepon' }}
-                                    <div class="teknis">Hutang berjalan: @rupiah($h['total_piutang'])@if (($h['nama'] ?? '') === $namaCari && ($h['telepon'] ?? '') === $teleponCari) · nama & nomor cocok persis @endif</div>
+                                    <div class="teknis">Total hutang: @rupiah($h['total_piutang'])@if (($h['nama'] ?? '') === $namaCari && ($h['telepon'] ?? '') === $teleponCari) · nama & nomor cocok persis @endif</div>
                                 </div>
                                 <form method="POST" action="{{ route('pos.pelanggan') }}">
                                     @csrf

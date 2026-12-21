@@ -57,6 +57,60 @@ class PiutangController extends Controller
         return response()->json(['data' => $data, 'filter' => $in]);
     }
 
+    /**
+     * Akumulasi hutang per pelanggan (Customer ID): seluruh transaksi utang
+     * dijumlahkan lalu dikurangi seluruh pembayaran sah.
+     */
+    public function pelanggan(Request $request): JsonResponse
+    {
+        $in = $request->validate([
+            'cari' => ['nullable', 'string', 'max:100'],
+            'pelanggan' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $kata = $in['cari'] ?? $in['pelanggan'] ?? null;
+
+        $query = Pesanan::where('metode_bayar', 'utang')
+            ->where('status', '!=', 'dibatalkan');
+
+        if (! empty($kata)) {
+            $query->where(fn ($q) => $q->where('pelanggan', 'like', '%'.$kata.'%')
+                ->orWhere('pelanggan_kode', 'like', '%'.$kata.'%'));
+        }
+
+        $data = $query->get()
+            ->groupBy(fn (Pesanan $p) => $p->pelanggan_kode ?? ('nama:'.($p->pelanggan ?? 'tanpa-nama')))
+            ->map(function ($grup) {
+                $pertama = $grup->first();
+                $pelanggan = $pertama->pelanggan_kode
+                    ? \App\Models\Pelanggan::where('kode', $pertama->pelanggan_kode)->first()
+                    : null;
+
+                $total = (int) $grup->sum('total');
+                $dibayar = (int) PembayaranPiutang::whereIn('pesanan_id', $grup->pluck('id'))->sum('jumlah');
+
+                return [
+                    'pelanggan_kode' => $pertama->pelanggan_kode,
+                    'pelanggan' => $pelanggan->nama ?? $pertama->pelanggan ?? 'Tanpa nama',
+                    'telepon' => $pelanggan->telepon ?? null,
+                    'jumlah_transaksi' => $grup->count(),
+                    'total_hutang' => $total,
+                    'total_dibayar' => $dibayar,
+                    'sisa' => max(0, $total - $dibayar),
+                ];
+            })
+            ->sortByDesc('sisa')
+            ->values();
+
+        return response()->json([
+            'data' => $data,
+            'ringkasan' => [
+                'jumlah_pelanggan' => $data->count(),
+                'total_sisa_hutang' => (int) $data->sum('sisa'),
+            ],
+        ]);
+    }
+
     public function show(string $kode): JsonResponse
     {
         $pesanan = Pesanan::where('kode', $kode)->with(['items', 'pembayaranPiutang'])->firstOrFail();

@@ -49,6 +49,7 @@ Route::prefix('v1')->middleware('throttle:per-pengguna')->group(function () {
     Route::get('/piutang', [PiutangController::class, 'index'])->middleware('jwt:piutang:baca');
     // Perbaikan Desember (C1): harus dideklarasikan sebelum /piutang/{kode}.
     Route::get('/piutang/pembayaran', [PiutangController::class, 'pembayaran'])->middleware('jwt:piutang:baca');
+    Route::get('/piutang/pelanggan', [PiutangController::class, 'pelanggan'])->middleware('jwt:piutang:baca');
     Route::get('/piutang/{kode}', [PiutangController::class, 'show'])->middleware('jwt:piutang:baca');
     Route::post('/piutang/{kode}/bayar', [PiutangController::class, 'bayar'])->middleware('jwt:piutang:bayar');
 

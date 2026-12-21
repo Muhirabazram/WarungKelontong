@@ -17,6 +17,35 @@
         <a class="tombol biasa" href="{{ route('piutang.index') }}">Reset</a>
     </form>
 
+    <h2 style="font-size:18px; margin:0 0 12px">Ringkasan Hutang per Pelanggan</h2>
+    <p class="sub" style="margin-top:-6px">Semua hutang pelanggan yang sama diakumulasi pada satu Customer ID, meskipun beda hari atau beda barang. Angka di bawah adalah total keseluruhan, bukan jumlah pesanan.</p>
+
+    <div class="kartu" style="padding:0; overflow-x:auto; margin-bottom:24px">
+        <table class="angka">
+            <thead><tr><th>Customer ID</th><th>Nama pelanggan</th><th>Telepon</th><th class="kanan">Total hutang</th><th class="kanan">Sudah dibayar</th><th class="kanan">Sisa hutang</th></tr></thead>
+            <tbody>
+            @forelse ($perPelanggan as $pp)
+                <tr>
+                    <td><b>{{ $pp['pelanggan_kode'] ?? '—' }}</b></td>
+                    <td>{{ $pp['pelanggan'] }}</td>
+                    <td>{{ $pp['telepon'] ?? '—' }}</td>
+                    <td class="kanan">@rupiah($pp['total_hutang'])</td>
+                    <td class="kanan">@rupiah($pp['total_dibayar'])</td>
+                    <td class="kanan"><b>@rupiah($pp['sisa'])</b></td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="kosong-isi">Belum ada hutang pelanggan.</td></tr>
+            @endforelse
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="5"><b>{{ $ringkasanHutang['jumlah_pelanggan'] }} pelanggan berhutang</b></td>
+                    <td class="kanan"><b>@rupiah($ringkasanHutang['total_sisa_hutang'])</b></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
     <h2 style="font-size:18px; margin:0 0 12px">Daftar Piutang Pelanggan</h2>
 
     <div class="kartu" style="padding:0; overflow-x:auto; margin-bottom:24px">

@@ -23,9 +23,15 @@ class PiutangController extends Controller
         ], fn ($v) => $v !== null && $v !== '');
 
         $mutasi = $this->api->get('kasir', '/api/v1/piutang/pembayaran', $filter);
+        $piutang = collect($this->api->get('kasir', '/api/v1/piutang', $filter)->json('data', []));
+
+        // Akumulasi seluruh hutang per pelanggan dihitung oleh layanan kasir.
+        $ringkasPelanggan = $this->api->get('kasir', '/api/v1/piutang/pelanggan', $filter);
 
         return view('piutang.index', [
-            'piutang' => $this->api->get('kasir', '/api/v1/piutang', $filter)->json('data', []),
+            'piutang' => $piutang,
+            'perPelanggan' => collect($ringkasPelanggan->json('data', [])),
+            'ringkasanHutang' => $ringkasPelanggan->json('ringkasan', ['jumlah_pelanggan' => 0, 'total_sisa_hutang' => 0]),
             'pembayaran' => $mutasi->json('data', []),
             'ringkasan' => $mutasi->json('ringkasan', ['jumlah_pembayaran' => 0, 'total' => 0]),
             'filter' => $filter,

@@ -141,6 +141,35 @@ class KasirPerbaikanTest extends TestCase
         $this->assertSame('diserahkan', Pesanan::where('kode', 'WA-801')->sole()->status);
     }
 
+    public function test_akumulasi_hutang_per_pelanggan_menjumlahkan_semua_transaksi(): void
+    {
+        $p = $this->pelangganContoh();
+
+        $o1 = Pesanan::create([
+            'kode' => 'POS-AKUM-1', 'sumber' => 'kasir', 'metode_bayar' => 'utang', 'pelanggan' => $p->nama,
+            'pelanggan_kode' => $p->kode, 'status' => 'diserahkan', 'total' => 100000, 'terjadi_pada' => now()->subDays(3),
+        ]);
+        Pesanan::create([
+            'kode' => 'POS-AKUM-2', 'sumber' => 'kasir', 'metode_bayar' => 'utang', 'pelanggan' => $p->nama,
+            'pelanggan_kode' => $p->kode, 'status' => 'dikonfirmasi', 'total' => 30000, 'terjadi_pada' => now(),
+        ]);
+        // Pesanan batal tidak dihitung.
+        Pesanan::create([
+            'kode' => 'POS-AKUM-3', 'sumber' => 'kasir', 'metode_bayar' => 'utang', 'pelanggan' => $p->nama,
+            'pelanggan_kode' => $p->kode, 'status' => 'dibatalkan', 'total' => 50000, 'terjadi_pada' => now(),
+        ]);
+        PembayaranPiutang::create(['pesanan_id' => $o1->id, 'kode' => 'PAY-AKUM', 'jumlah' => 20000, 'diterima_oleh' => 'kasir1']);
+
+        $this->getJson('/api/v1/piutang/pelanggan')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.pelanggan_kode', 'CUST-0001')
+            ->assertJsonPath('data.0.total_hutang', 130000)
+            ->assertJsonPath('data.0.total_dibayar', 20000)
+            ->assertJsonPath('data.0.sisa', 110000)
+            ->assertJsonPath('ringkasan.total_sisa_hutang', 110000);
+    }
+
     // --- C1: mutasi pembayaran piutang ------------------------------------------
 
     public function test_mutasi_pembayaran_dapat_disaring_nama_kode_dan_tanggal(): void
