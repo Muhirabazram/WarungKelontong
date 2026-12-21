@@ -3,7 +3,7 @@
   "private": true,
   "description": "Monorepo studi kasus Warung Kelontong — kontrak API, kontrak event, dan layanan Laravel.",
   "scripts": {
-    "lint:api": "spectral lint openapi/kasir-warung.yaml openapi/layanan-pembukuan.yaml --ruleset .spectral.yaml"
+    "lint:api": "spectral lint openapi/kasir-warung.yaml openapi/layanan-pembukuan.yaml openapi/layanan-stok-gudang.yaml --ruleset .spectral.yaml"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "^6.14.2"

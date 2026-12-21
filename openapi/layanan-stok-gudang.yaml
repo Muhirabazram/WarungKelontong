@@ -1,0 +1,637 @@
+openapi: 3.0.3
+
+info:
+  title: Layanan Stok Gudang API
+  version: "1.0.0"
+  description: |
+    Kontrak antarmuka **layanan-stok-gudang** (Inventory Core Service) pada proyek Warung Kelontong.
+
+    Layanan ini adalah sumber kebenaran stok dengan dua lokasi (`gudang` dan `rak`), reservasi untuk
+    pesanan WhatsApp, mutasi yang idempoten, penerimaan kulakan, stock opname, dan audit aktivitas.
+
+    Semua operasi membutuhkan access token JWT dari Keycloak realm `warung`
+    (`Authorization: Bearer <token>`) dengan scope sesuai operasi.
+  contact:
+    name: Kelompok Warung Kelontong
+    url: https://github.com/Muhirabazram/WarungKelontong
+
+servers:
+  - url: http://localhost:8083
+    description: Lingkungan lokal
+
+paths:
+  /api/v1/stok:
+    get:
+      tags: [stok]
+      summary: Daftar saldo stok per lokasi
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: cari, in: query, description: Cari SKU atau nama, schema: { type: string } }
+        - { name: lokasi, in: query, schema: { type: string, enum: [gudang, rak] } }
+        - { name: kritis, in: query, description: "1 = hanya di bawah batas aman", schema: { type: boolean } }
+      responses:
+        "200":
+          description: Daftar stok (jumlah, direservasi, tersedia, kapasitas, batas_aman, kritis)
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "429": { $ref: "#/components/responses/TerlaluBanyak" }
+
+  /api/v1/stok/{sku}:
+    get:
+      tags: [stok]
+      summary: Detail satu SKU di gudang dan rak
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: sku, in: path, required: true, schema: { type: string, maxLength: 16 } }
+      responses:
+        "200": { description: "Detail {gudang, rak, direservasi, tersedia, kapasitas_rak, batas_aman_*}" }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
+  /api/v1/stok/barang:
+    post:
+      tags: [stok]
+      summary: Daftarkan barang baru (dipanggil layanan kasir) - membuat baris gudang & rak
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, nama]
+              properties:
+                sku: { type: string, maxLength: 16 }
+                nama: { type: string, maxLength: 100 }
+                batas_aman_gudang: { type: integer, minimum: 0 }
+                batas_aman_rak: { type: integer, minimum: 0 }
+                kapasitas_rak: { type: integer, minimum: 1 }
+      responses:
+        "201": { description: Barang terdaftar }
+        "200": { description: SKU sudah terdaftar (idempoten) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "422": { $ref: "#/components/responses/ValidasiGagal" }
+
+  /api/v1/stok/{sku}/batas-aman:
+    put:
+      tags: [stok]
+      summary: Ubah batas aman gudang & rak (pemilik)
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: sku, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gudang, rak]
+              properties:
+                gudang: { type: integer, minimum: 0 }
+                rak: { type: integer, minimum: 0 }
+      responses:
+        "200": { description: Batas aman diperbarui }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
+  /api/v1/stok/{sku}/kapasitas:
+    put:
+      tags: [stok]
+      summary: Ubah kapasitas gudang & rak (pemilik)
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: sku, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                gudang: { type: integer, minimum: 1, nullable: true }
+                rak: { type: integer, minimum: 1, nullable: true }
+      responses:
+        "200": { description: Kapasitas diperbarui }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/stok/transfer:
+    post:
+      tags: [stok]
+      summary: Transfer stok gudang ke rak (kasir/pemilik)
+      description: Dibatasi stok gudang dan sisa kapasitas rak. Bila `referensi` kosong, kode dibuat otomatis (TRF-...).
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, jumlah]
+              properties:
+                sku: { type: string, maxLength: 16 }
+                jumlah: { type: integer, minimum: 1 }
+                referensi: { type: string, maxLength: 64, description: Opsional; dibuat otomatis bila kosong }
+      responses:
+        "201": { description: Transfer tercatat }
+        "200": { description: Referensi sudah pernah diproses (idempoten) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { $ref: "#/components/responses/StokTidakCukup" }
+        "422": { $ref: "#/components/responses/ValidasiGagal" }
+
+  /api/v1/stok/masuk:
+    post:
+      tags: [stok]
+      summary: Tambah stok gudang (pemilik)
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, jumlah, referensi]
+              properties:
+                sku: { type: string, maxLength: 16 }
+                jumlah: { type: integer, minimum: 1 }
+                referensi: { type: string, maxLength: 64 }
+                keterangan: { type: string, maxLength: 255 }
+      responses:
+        "201": { description: Stok masuk }
+        "200": { description: Referensi sudah pernah diproses }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
+  /api/v1/stok/penyesuaian:
+    post:
+      tags: [stok]
+      summary: Penyesuaian saldo dengan alasan wajib (pemilik)
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, lokasi, jumlah, alasan, referensi]
+              properties:
+                sku: { type: string, maxLength: 16 }
+                lokasi: { type: string, enum: [gudang, rak] }
+                jumlah: { type: integer, minimum: 0, description: Saldo baru hasil hitung fisik }
+                alasan: { type: string, maxLength: 255 }
+                referensi: { type: string, maxLength: 64 }
+      responses:
+        "201": { description: Penyesuaian tercatat }
+        "200": { description: Referensi sudah pernah diproses }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { $ref: "#/components/responses/StokTidakCukup" }
+
+  /api/v1/stok/alokasi:
+    post:
+      tags: [alokasi]
+      summary: Alokasikan stok rak - POS dikonsumsi, WhatsApp direservasi
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kode, sumber, items]
+              properties:
+                kode: { type: string, maxLength: 64, description: Kode pesanan (kunci idempoten) }
+                sumber: { type: string, enum: [pos, whatsapp] }
+                ttl_detik: { type: integer, minimum: 30, maximum: 86400, description: Khusus WhatsApp }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [sku, jumlah]
+                    properties:
+                      sku: { type: string, maxLength: 16 }
+                      jumlah: { type: integer, minimum: 1 }
+      responses:
+        "200": { description: "Hasil {status, kode, sumber, kedaluwarsa_pada, detail}" }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { $ref: "#/components/responses/StokTidakCukup" }
+
+  /api/v1/stok/reservasi/selesaikan:
+    post:
+      tags: [alokasi]
+      summary: Selesaikan reservasi saat pesanan diserahkan (stok fisik berkurang)
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kode]
+              properties:
+                kode: { type: string, maxLength: 64 }
+      responses:
+        "200": { description: "Status: selesai | dikonsumsi | sudah-selesai | tidak-ada" }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { $ref: "#/components/responses/StokTidakCukup" }
+
+  /api/v1/stok/reservasi/lepas:
+    post:
+      tags: [alokasi]
+      summary: Lepas reservasi (pembatalan/kedaluwarsa) atau kompensasi POS
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kode]
+              properties:
+                kode: { type: string, maxLength: 64 }
+                alasan: { type: string, maxLength: 255 }
+      responses:
+        "200": { description: Reservasi dilepas atau stok dikompensasi }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/mutasi:
+    get:
+      tags: [mutasi]
+      summary: Riwayat mutasi stok
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: sku, in: query, schema: { type: string } }
+        - { name: lokasi, in: query, schema: { type: string, enum: [gudang, rak] } }
+        - { name: jenis, in: query, schema: { type: string } }
+        - { name: dari, in: query, schema: { type: string, format: date } }
+        - { name: sampai, in: query, schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        "200": { description: Daftar mutasi (saldo sebelum/sesudah, referensi, pelaku) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/kulakan:
+    get:
+      tags: [kulakan]
+      summary: Daftar nota kulakan
+      security: [{ warungOAuth: [] }]
+      responses:
+        "200": { description: Daftar nota beserta item }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+    post:
+      tags: [kulakan]
+      summary: Buat nota kulakan (draft) - kasir atau pemilik
+      description: Mendukung multipart dengan berkas `bukti_nota` (jpg/png/webp/pdf, maks 5 MB).
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [pemasok, tanggal, items]
+              properties:
+                pemasok: { type: string, maxLength: 100 }
+                tanggal: { type: string, format: date }
+                nomor_faktur: { type: string, maxLength: 64 }
+                bukti_nota: { type: string, format: binary }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [sku, jumlah_dipesan, jumlah_diterima, harga_beli]
+                    properties:
+                      sku: { type: string, maxLength: 16 }
+                      jumlah_dipesan: { type: integer, minimum: 0 }
+                      jumlah_diterima: { type: integer, minimum: 0 }
+                      jumlah_rusak: { type: integer, minimum: 0 }
+                      harga_beli: { type: integer, minimum: 0 }
+      responses:
+        "201": { description: Nota dibuat (draft) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "422": { $ref: "#/components/responses/ValidasiGagal" }
+
+  /api/v1/kulakan/{nomor}:
+    get:
+      tags: [kulakan]
+      summary: Detail nota kulakan
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Detail nota + item }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
+  /api/v1/kulakan/{nomor}/sahkan:
+    post:
+      tags: [kulakan]
+      summary: Sahkan nota - stok gudang bertambah dan harga modal diperbarui (pemilik)
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      responses:
+        "201": { description: Disahkan }
+        "200": { description: Sudah pernah disahkan (idempoten) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
+  /api/v1/laporan/persediaan:
+    get:
+      tags: [laporan]
+      summary: Nilai persediaan (memakai harga modal) dan barang di bawah minimum
+      security: [{ warungOAuth: [] }]
+      responses:
+        "200": { description: Items, total_nilai_persediaan, item_di_bawah_minimum }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/laporan/pembelian:
+    get:
+      tags: [laporan]
+      summary: Rekap pembelian dari nota yang disahkan
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: dari, in: query, schema: { type: string, format: date } }
+        - { name: sampai, in: query, schema: { type: string, format: date } }
+      responses:
+        "200": { description: Pembelian, jumlah_nota, total_pembelian }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/audit:
+    get:
+      tags: [pengawasan]
+      summary: Audit aktivitas (pemilik); tidak ada endpoint hapus
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: pengguna, in: query, schema: { type: string } }
+        - { name: aktivitas, in: query, schema: { type: string } }
+        - { name: hasil, in: query, schema: { type: string, enum: [berhasil, gagal] } }
+        - { name: dari, in: query, schema: { type: string, format: date } }
+        - { name: sampai, in: query, schema: { type: string, format: date } }
+      responses:
+        "200": { description: Daftar audit + opsi dropdown pengguna/aktivitas }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/peringatan:
+    get:
+      tags: [pengawasan]
+      summary: Indikator aktivitas tidak wajar (bukan bukti kecurangan)
+      security: [{ warungOAuth: [] }]
+      responses:
+        "200": { description: Daftar peringatan (penyesuaian berulang, selisih opname, lonjakan harga modal) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/opname:
+    get:
+      tags: [opname]
+      summary: Daftar sesi stock opname
+      security: [{ warungOAuth: [] }]
+      responses:
+        "200": { description: Daftar sesi }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+    post:
+      tags: [opname]
+      summary: Buat sesi opname untuk satu lokasi (pemilik)
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lokasi]
+              properties:
+                lokasi: { type: string, enum: [gudang, rak] }
+                catatan: { type: string, maxLength: 255 }
+      responses:
+        "201": { description: Sesi dibuat dengan potret saldo sistem }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/opname/{nomor}:
+    get:
+      tags: [opname]
+      summary: Detail sesi opname beserta item
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Detail sesi }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
+  /api/v1/opname/{nomor}/hitung:
+    put:
+      tags: [opname]
+      summary: Isi stok fisik (kasir/pemilik); alasan wajib bila selisih
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [sku, stok_fisik]
+                    properties:
+                      sku: { type: string }
+                      stok_fisik: { type: integer, minimum: 0 }
+                      alasan: { type: string, maxLength: 255 }
+      responses:
+        "200": { description: Hasil hitung disimpan (stok belum berubah) }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { description: Selisih tanpa alasan atau status tidak dapat diubah }
+
+  /api/v1/opname/{nomor}/kirim:
+    post:
+      tags: [opname]
+      summary: Kirim hasil untuk persetujuan pemilik
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Status menjadi menunggu }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { description: Masih ada item yang belum dihitung }
+
+  /api/v1/opname/{nomor}/setujui:
+    post:
+      tags: [opname]
+      summary: Setujui hasil - selisih diterapkan sebagai penyesuaian (pemilik)
+      description: Ditolak bila saldo berubah selama pemeriksaan atau hasil rak lebih kecil dari reservasi.
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Opname disetujui dan stok disesuaikan }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+        "409": { description: Stok berubah / bentrok reservasi / status salah }
+
+  /api/v1/opname/{nomor}/tolak:
+    post:
+      tags: [opname]
+      summary: Tolak hasil opname dengan catatan (pemilik)
+      security: [{ warungOAuth: [] }]
+      parameters:
+        - { name: nomor, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [catatan]
+              properties:
+                catatan: { type: string, maxLength: 255 }
+      responses:
+        "200": { description: Opname ditolak, stok tidak berubah }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/kode-berikut:
+    get:
+      tags: [lainnya]
+      summary: Pratinjau kode berikutnya (tidak memakai nomor)
+      security: [{ warungOAuth: [] }]
+      responses:
+        "200": { description: "Map {kul, opn, ret, trf}" }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+  /api/v1/validasi-stok:
+    post:
+      tags: [alokasi]
+      summary: Validasi ketersediaan stok rak (endpoint lama, dipakai layanan kasir)
+      security: [{ warungOAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [sku, jumlah]
+                    properties:
+                      sku: { type: string, maxLength: 16 }
+                      jumlah: { type: integer, minimum: 1 }
+      responses:
+        "200": { description: "Selalu 200; keputusan ada di field ok" }
+        "401": { $ref: "#/components/responses/TidakTerautentikasi" }
+        "403": { $ref: "#/components/responses/IzinTidakCukup" }
+
+components:
+  securitySchemes:
+    warungOAuth:
+      type: oauth2
+      description: Access token JWT dari Keycloak realm warung, dikirim sebagai Authorization Bearer.
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8080/realms/warung/protocol/openid-connect/auth
+          tokenUrl: http://localhost:8080/realms/warung/protocol/openid-connect/token
+          scopes:
+            stok:baca: Membaca stok, mutasi, laporan, opname, audit
+            stok:kelola: Mengubah batas aman, kapasitas, kulakan disahkan, opname
+            stok:transfer: Memindahkan stok gudang ke rak
+            kulakan:ajukan: Membuat nota kulakan
+            audit:baca: Membaca audit dan peringatan
+        clientCredentials:
+          tokenUrl: http://localhost:8080/realms/warung/protocol/openid-connect/token
+          scopes:
+            stok:alokasi: Alokasi/reservasi stok rak (service account kasir)
+            stok:daftar: Mendaftarkan barang baru (service account kasir)
+            stok:validasi: Validasi stok lama (service account kasir)
+
+  schemas:
+    ProblemDetails:
+      type: object
+      description: Kesalahan RFC 9457.
+      properties:
+        type: { type: string, example: "urn:warung-kelontong:masalah:stok-tidak-cukup" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        rincian: { type: array, items: { type: object } }
+
+  responses:
+    TidakTerautentikasi:
+      description: Token tidak ada, tidak sah, kedaluwarsa, atau bukan untuk layanan ini.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+          description: Tantangan Bearer (RFC 6750).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+
+    IzinTidakCukup:
+      description: Token sah, tetapi peran/scope tidak cukup.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+          description: '`Bearer error="insufficient_scope", scope="<scope>"`'
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+
+    ValidasiGagal:
+      description: Isian tidak memenuhi aturan.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+
+    TerlaluBanyak:
+      description: Batas permintaan terlampaui.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+
+    TidakDitemukan:
+      description: Sumber daya tidak ada.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+
+    StokTidakCukup:
+      description: Stok atau kapasitas tidak mencukupi; `rincian` berisi saldo per SKU.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
