@@ -6,11 +6,11 @@ Status: **pengujian otomatis semua layanan hijau**. Uji end-to-end Docker menung
 
 | Layanan | Test | Hasil |
 |---|---:|---|
-| kasir-warung | 55 | lulus |
-| layanan-stok-gudang | 55 | lulus |
-| layanan-pembukuan | 21 | lulus |
-| ui-warung | 24 | lulus |
-| **Total** | **155** | **lulus** |
+| kasir-warung | 75 | lulus |
+| layanan-stok-gudang | 65 | lulus |
+| layanan-pembukuan | 23 | lulus |
+| ui-warung | 31 | lulus |
+| **Total** | **194** | **lulus** |
 
 Cakupan penting:
 
@@ -30,7 +30,7 @@ Cakupan penting:
 
 - Docker Desktop dinyalakan; tiga container MySQL 8.4 dan satu RabbitMQ 4.3 dijalankan.
 - Migrasi struktur MySQL sukses di tiga backend dan data SQLite lama diimpor + diverifikasi.
-- Seluruh test suite backend diulang di atas MySQL: **kasir 55, gudang 55, pembukuan 21 lulus**.
+- Seluruh test suite backend diulang di atas MySQL: **kasir 75, gudang 65, pembukuan 23, UI 31 lulus**.
 - Integrasi RabbitMQ sungguhan: event `TransaksiTercatat` diproses consumer stok, rekap, dan pembukuan; event duplikat dilewati ketiganya (mutasi/jurnal tidak ganda).
 
 ## Arsitektur yang dituju (diperbarui)

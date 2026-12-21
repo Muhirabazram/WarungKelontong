@@ -48,3 +48,9 @@ backup/
 
 # Foto produk yang diunggah
 **/public/gambar-produk/
+
+# Metadata unduhan Windows
+*Zone.Identifier
+
+# Realm Keycloak berisi rahasia (contoh ada di docs/realm-warung.contoh.json)
+keycloak/realm-warung.json

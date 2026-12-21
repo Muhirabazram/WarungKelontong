@@ -21,6 +21,10 @@ Status: **kode dan test otomatis selesai**.
 
 ## Retur dan barang rusak/kedaluwarsa
 
+> **Catatan (Desember 2026):** sistem retur dihapus atas permintaan pengguna. Tabel `retur` dan
+> datanya tetap tersimpan di database, tetapi tidak ada lagi menu, rute, atau controller retur.
+> Bagian di bawah adalah catatan sejarah implementasinya.
+
 - Tabel `retur`; pengajuan (jenis pelanggan/rusak/kedaluwarsa, layak jual atau tidak).
 - Keputusan pemilik: retur layak jual yang disetujui menambah stok rak lewat mutasi; barang rusak hanya dicatat.
 - Satu retur hanya dapat diputuskan sekali.

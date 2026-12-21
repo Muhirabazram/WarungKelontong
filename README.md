@@ -14,9 +14,10 @@ Sejak **Checkpoint 2**, sistem dipakai lewat antarmuka web: pengguna login lewat
 hanya melihat menu sesuai perannya, dan setiap API menolak permintaan tanpa token (401)
 atau tanpa hak (403).
 
-Sejak **Tahap 0–5 Roadmap Pengembangan Warung Kelontong**, sistem juga memiliki: stok
-gudang/rak terpisah dengan reservasi, piutang dan tutup kasir, penerimaan kulakan + harga
-modal, bot pesanan WhatsApp (webhook), audit aktivitas, stock opname, dan retur barang.
+Sejak **Tahap 0-5 Roadmap Pengembangan Warung Kelontong**, sistem juga memiliki: stok
+gudang/rak terpisah dengan reservasi dan kapasitas, piutang yang terakumulasi per Customer ID,
+tutup kasir, penerimaan kulakan + harga modal, bot pesanan WhatsApp (webhook), audit aktivitas,
+stock opname, foto produk, dan pengelolaan akun pegawai oleh pemilik.
 Rincian tiap tahap ada di folder [`docs/`](docs).
 
 ## 2. Arsitektur Sistem
@@ -84,8 +85,10 @@ Rincian tiap tahap ada di folder [`docs/`](docs).
 
 ## 5. Keamanan (Checkpoint 2)
 
-Konfigurasi Keycloak ada di [`keycloak/realm-warung.json`](keycloak/realm-warung.json) dan
-diimpor otomatis saat container Keycloak pertama kali menyala.
+Konfigurasi Keycloak ada di `keycloak/realm-warung.json` (tidak di-commit; contoh tersanitasi ada di
+[`docs/realm-warung.contoh.json`](docs/realm-warung.contoh.json), cara pakai di
+[`docs/realm-warung-cara-pakai.md`](docs/realm-warung-cara-pakai.md)) dan diimpor otomatis saat container
+Keycloak pertama kali menyala.
 
 | Peran / klien | Scope di token | Boleh |
 |---|---|---|
@@ -107,10 +110,11 @@ Akun uji dan peta akses lengkap: [`docs/checkpoint-2.md`](docs/checkpoint-2.md).
 ```text
 warung-kelontong/
 ├── keycloak/
-│   └── realm-warung.json          # realm, peran, scope, klien, akun uji
+│   └── realm-warung.json          # lokal (diabaikan git); contoh di docs/
 ├── openapi/
 │   ├── kasir-warung.yaml          # v1.1.0 — dengan skema keamanan
-│   └── layanan-pembukuan.yaml     # v1.0.0 — buku transaksi
+│   ├── layanan-pembukuan.yaml     # v1.0.0 — buku transaksi
+│   └── layanan-stok-gudang.yaml   # inventori, kulakan, opname, audit
 ├── docs/
 │   └── checkpoint-2.md            # draf laporan singkat CP2
 ├── services/
@@ -136,7 +140,10 @@ Semua endpoint membutuhkan `Authorization: Bearer <access token>`.
 | kasir-warung | GET | /api/v1/produk/{sku}/riwayat-harga | `produk:baca` |
 | kasir-warung | POST | /api/v1/penjualan | `penjualan:tulis` |
 | kasir-warung | GET | /api/v1/pesanan | `buku:baca` |
-| kasir-warung | GET | /api/v1/pesanan/{kode}/status | (cukup token sah) |
+| kasir-warung | GET/POST | /api/v1/piutang/pelanggan, /piutang/pembayaran | `piutang:baca` |
+| kasir-warung | GET/POST | /api/v1/pelanggan* | `piutang:baca` / `penjualan:tulis` |
+| kasir-warung | GET/PUT | /api/v1/akun, /akun/{id} | `akun:kelola` |
+| kasir-warung | GET | /api/v1/kode-berikut | (cukup token sah) |
 | kasir-warung | POST | /api/v1/pesanan-whatsapp | `pesanan:whatsapp` |
 | kasir-warung | POST | /api/v1/pesanan/{kode}/serahkan, /batalkan | `penjualan:tulis` |
 | kasir-warung | GET | /api/v1/piutang, /piutang/{kode} | `piutang:baca` |
@@ -156,7 +163,8 @@ Semua endpoint membutuhkan `Authorization: Bearer <access token>`.
 | layanan-stok-gudang | GET | /api/v1/laporan/persediaan, /laporan/pembelian | `stok:baca` |
 | layanan-stok-gudang | GET | /api/v1/audit, /peringatan | `audit:baca` |
 | layanan-stok-gudang | GET/POST/PUT | /api/v1/opname* | `stok:baca` (hitung) / `stok:kelola` (buat, setujui) |
-| layanan-stok-gudang | GET/POST | /api/v1/retur* | `stok:baca` (ajukan) / `stok:kelola` (putuskan) |
+| layanan-stok-gudang | POST | /api/v1/stok/barang | `stok:daftar` |
+| layanan-stok-gudang | PUT | /api/v1/stok/{sku}/batas-aman, /kapasitas | `stok:kelola` |
 
 ## 8. Port Layanan
 
@@ -257,10 +265,10 @@ npm run lint:api                 # Spectral untuk kedua kontrak OpenAPI
 
 | Layanan | Test | Termasuk |
 |---|---:|---|
-| kasir-warung | 55 | 401/403/429, peran kasir vs pemilik, `dicatat_oleh`, token service account, alokasi/kompensasi stok, piutang, shift/tutup kasir, arsip produk, audit, bot WhatsApp |
-| layanan-stok-gudang | 55 | 401/403, validasi stok, lokasi gudang/rak, transfer, reservasi, idempotensi, kulakan, opname, retur, audit/peringatan |
-| layanan-pembukuan | 21 | API buku transaksi, filter tanggal WIB, 401/403/404/422, jurnal pembayaran piutang |
-| ui-warung | 24 | Login PKCE, logout, menu per peran, Bearer token, stok kurang, token kedaluwarsa, 403, halaman piutang/kulakan/shift/laporan/pengawasan |
+| kasir-warung | 75 | 401/403/429, peran kasir vs pemilik, `dicatat_oleh`, token service account, alokasi/kompensasi stok, piutang terakumulasi, shift/tutup kasir, arsip & foto produk, audit, bot WhatsApp |
+| layanan-stok-gudang | 65 | 401/403, validasi stok, lokasi gudang/rak, transfer, reservasi, idempotensi, kulakan, opname, kapasitas, audit/peringatan |
+| layanan-pembukuan | 23 | API buku transaksi, filter tanggal WIB, 401/403/404/422, jurnal pembayaran piutang, laporan rinci |
+| ui-warung | 31 | Login PKCE, logout, menu per peran, Bearer token, stok kurang, token kedaluwarsa, 403, halaman piutang/kulakan/shift/laporan/pengawasan, foto produk |
 
 Test tidak membutuhkan Keycloak: token ditandatangani kunci RSA khusus test
 (`tests/Fixtures/*.pem`, bukan kunci sungguhan) dan JWKS dipalsukan dengan `Http::fake()`.
